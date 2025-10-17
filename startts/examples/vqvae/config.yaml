@@ -1,0 +1,51 @@
+train:
+    epochs: 20
+    log_interval: 100
+    eval_interval: 10000
+    keep_ckpts: 20
+    accum_grad: 1
+    grad_clip: 0
+    precision: "fp32"
+    weight_decay: 0.01
+    warmup_steps: 1000
+    lr: 2e-4
+    min_lr: 2e-5
+
+dataset:
+    training_files: filelists/train.list
+    validation_files: filelists/val.list
+    pad_to_samples: 256
+    sample_rate: 24000
+    squeeze: false
+    mel_type: "pytorch"
+    mel:
+        sample_rate: 24000
+        n_fft: 1024
+        hop_length: 256
+        win_length: 1024
+        n_mels: 100
+        mel_fmin: 0
+        normalize: false
+
+vqvae:
+    channels: 100 
+    num_tokens: 8192
+    hidden_dim: 512 
+    num_resnet_blocks: 3
+    codebook_dim: 512 
+    num_layers: 2
+    positional_dims: 1
+    kernel_size: 3
+    smooth_l1_loss: true
+    use_transposed_convs: false
+
+dataloader:
+    batch_size: 1024
+    shuffle: true
+    num_workers: 4
+    drop_last: false
+    pin_memory: true
+
+comment:
+    sampler: "sampler"
+    collate_fn: "collate_fn"

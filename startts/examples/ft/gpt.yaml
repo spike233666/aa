@@ -1,0 +1,51 @@
+gpt:
+    model_dim: 1024
+    max_mel_tokens: 605
+    max_text_tokens: 402
+    heads: 16
+    use_mel_codes_as_input: true
+    mel_length_compression: 1024
+    layers: 20
+    number_text_tokens: 3000
+    number_mel_codes: 8194
+    start_mel_token: 8192
+    stop_mel_token: 8193
+    start_text_token: 0
+    stop_text_token: 1
+    train_solo_embeddings: false
+    condition_type: "conformer_perceiver"
+    condition_module:
+        output_size: 512
+        linear_units: 2048
+        attention_heads: 8
+        num_blocks: 6
+        input_layer: "conv2d2"
+        perceiver_mult: 2
+
+dataset:
+  gpt_vocab: checkpoints/xttsv2/vocab.json
+  sample_rate: 24000
+  squeeze: false
+  mel:
+    sample_rate: 24000
+    n_fft: 1024
+    hop_length: 256
+    win_length: 1024
+    n_mels: 100
+    mel_fmin: 0
+    normalize: false
+
+vqvae:
+    channels: 100
+    num_tokens: 8192
+    hidden_dim: 512
+    num_resnet_blocks: 3
+    codebook_dim: 512
+    num_layers: 2
+    positional_dims: 1
+    kernel_size: 3
+    smooth_l1_loss: true
+    use_transposed_convs: false
+
+dvae_checkpoint: checkpoints/xttsv2/dvae.pth
+gpt_checkpoint: exp/gpt/epoch_250.pth

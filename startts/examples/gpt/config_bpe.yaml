@@ -1,0 +1,87 @@
+train:
+    train_steps: 100000
+    epochs: 5
+    log_interval: 100
+    eval_interval: 5000
+    text_weight: 0.01
+    mel_weight: 1.0
+    accum_grad: 2
+    grad_clip: 1.0
+    precision: "bf16"
+    weight_decay: 0.02
+    warmup_steps: 1000
+    lr: 2e-4
+    min_lr: 5e-5
+
+dataset:
+    training_files: filelists/train.list
+    validation_files: filelists/val.list
+    bpe_model: data/lang_bpe_space_12000/bpe.model
+    char_ratio: 0.5
+    pinyin_ratio_sen: 0.2
+    sample_rate: 24000
+    squeeze: false
+    mel:
+        sample_rate: 24000
+        n_fft: 1024
+        hop_length: 256
+        win_length: 1024
+        n_mels: 100
+        mel_fmin: 0
+        normalize: false
+
+gpt:
+    model_dim: 1024
+    max_mel_tokens: 605
+    max_text_tokens: 402
+    heads: 16
+    use_mel_codes_as_input: true
+    mel_length_compression: 1024
+    layers: 20
+    number_text_tokens: 12000
+    number_mel_codes: 8194
+    start_mel_token: 8192
+    stop_mel_token: 8193
+    start_text_token: 0
+    stop_text_token: 1
+    train_solo_embeddings: false
+    condition_num_latent: 32
+    condition_type: "conformer_perceiver"
+    condition_module:
+        output_size: 512
+        linear_units: 2048
+        attention_heads: 8
+        num_blocks: 6
+        input_layer: "conv2d2"
+        perceiver_mult: 2
+
+vqvae:
+    channels: 100
+    num_tokens: 8192
+    hidden_dim: 512
+    num_resnet_blocks: 3
+    codebook_dim: 512
+    num_layers: 2
+    positional_dims: 1
+    kernel_size: 3
+    smooth_l1_loss: true
+    use_transposed_convs: false
+dvae_checkpoint: dvae.pth
+
+dataloader:
+    batch_size : 256
+    shuffle: true
+    num_workers: 2
+    drop_last: false 
+    pin_memory: true
+
+dataloader_eval:
+    batch_size : 48
+    shuffle: false
+    num_workers: 1
+    drop_last: false 
+    pin_memory: true
+
+comment:
+    sampler: "sampler"
+    collate_fn: "collate_fn"

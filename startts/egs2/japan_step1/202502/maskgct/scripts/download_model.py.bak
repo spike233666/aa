@@ -1,0 +1,48 @@
+# Copyright (c) 2024 Amphion.
+#
+# This source code is licensed under the MIT license found in the
+# LICENSE file in the root directory of this source tree.
+
+from models.tts.maskgct.maskgct_utils import *
+from huggingface_hub import hf_hub_download
+import safetensors
+import soundfile as sf
+
+if __name__ == "__main__":
+
+    # build model
+    device = torch.device("cuda:0")
+    cfg_path = "./models/tts/maskgct/config/maskgct.json"
+    cfg = load_config(cfg_path)
+
+    # build semantic model (w2v-bert-2.0)
+    semantic_model, semantic_mean, semantic_std = build_semantic_model(device)
+    # print(semantic_model.config.pretrained_model_name_or_path)
+
+    # build semantic codec
+    semantic_codec = build_semantic_codec(cfg.model.semantic_codec, device)
+    semantic_code_ckpt = hf_hub_download(
+        "amphion/MaskGCT", filename="semantic_codec/model.safetensors"
+    )
+    print('semantic_code_ckpt: ', semantic_code_ckpt)
+    safetensors.torch.load_model(semantic_codec, semantic_code_ckpt)
+
+    with open('/speechfs03/users/siyi/data/train.meta') as f:
+        lines = f.readlines()
+        for line in lines:
+            cs = line.strip().split('|')
+            utt = cs[0]
+            audio_path = cs[1]
+            text = cs[4]
+            print(utt, wav_path, text)
+
+            language = 'zh'
+            phone_id = g2p_(text, language)[1]
+            print(phone_id)
+
+            # Load audio
+            speech_16k, _ = librosa.load(audio_path, sr=16000)
+
+            # Extract semantic codes
+            semantic_code = extract_semantic_code(semantic_mean, semantic_std, speech_16k)
+            exit()

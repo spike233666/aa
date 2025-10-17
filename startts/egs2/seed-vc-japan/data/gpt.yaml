@@ -1,0 +1,57 @@
+gpt:
+    model_dim: 1280
+    max_mel_tokens: 1815
+    max_text_tokens: 600
+    heads: 20
+    use_mel_codes_as_input: true
+    mel_length_compression: 1024
+    layers: 24
+    number_text_tokens: 60509 #12000
+    number_mel_codes: 8194
+    start_mel_token: 8192
+    stop_mel_token: 8193
+    start_text_token: 0
+    stop_text_token: 1
+    train_solo_embeddings: false
+    condition_type: "conformer_perceiver"
+    condition_module:
+        output_size: 512
+        linear_units: 2048
+        attention_heads: 8
+        num_blocks: 6
+        input_layer: "conv2d2"
+        perceiver_mult: 2
+    emo_condition_module:
+        output_size: 512
+        linear_units: 1024
+        attention_heads: 4
+        num_blocks: 4
+        input_layer: "conv2d2"
+        perceiver_mult: 2
+
+dataset:
+  bpe_model: bpe.model
+  japan_training_files: filelists/japan_train.list
+  emo_training_files: filelists/5m_emo.list
+  validation_files: /speechfs03/users/siyi/filelist20250317/val.list
+ 
+dataloader_eval:
+    batch_size : 2
+    shuffle: false
+    num_workers: 1
+    drop_last: false
+    pin_memory: true
+
+vqvae:
+    channels: 100
+    num_tokens: 8192
+    hidden_dim: 512
+    num_resnet_blocks: 3
+    codebook_dim: 512
+    num_layers: 2
+    positional_dims: 1
+    kernel_size: 3
+    smooth_l1_loss: true
+    use_transposed_convs: false
+
+gpt_checkpoint: /cubefs/users/liyunpei/startts/startts/egs2/japan_step1/exp_v1/checkpoint_240000.pth #/speechfs03/users/siyi/online/startts/startts/egs2/base/exp/gpt_emo/checkpoint_14000.pth

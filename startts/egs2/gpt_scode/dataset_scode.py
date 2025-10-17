@@ -1,0 +1,170 @@
+import os
+import json
+import random
+import re
+import torch
+import torch.nn.functional as F
+import torch.utils.data
+from torch import LongTensor
+import librosa
+
+from startts.gpt.voice_tokenizer import VoiceBpeTokenizer
+from startts.utils.utils import load_audio, get_prompt_slice
+import sentencepiece as spm
+from startts.utils.utils import tokenize_by_CJK_char
+
+from startts.egs2.emo.get_filelist import SponBehavior
+
+
+class GptTTSDataset(torch.utils.data.Dataset):
+    def __init__(self, cfg, datafile, is_eval=False):
+        self.use_spm = False
+        self.use_bpe = False
+        if 'gpt_vocab' in cfg.dataset:
+            self.tokenizer = VoiceBpeTokenizer(cfg.dataset['gpt_vocab'])
+        else:
+            self.tokenizer = spm.SentencePieceProcessor()
+            self.tokenizer.load(cfg.dataset['bpe_model'])
+            self.text_process = SponBehavior()
+            self.use_bpe = True
+            self.use_spm = True
+            self.char_ratio = cfg.dataset['char_ratio'] if 'char_ratio' in cfg.dataset else 0.5
+            self.pinyin_ratio_sen = cfg.dataset['pinyin_ratio_sen'] if 'pinyin_ratio_sen' in cfg.dataset else 0.2
+        print(f"Using spm {self.use_spm}, bpe {self.use_bpe} tokenizer.")
+        self.datalist = []
+        self.spk2utt = {}
+        with open(datafile, 'r', encoding='utf8') as fin:
+            for line in fin:
+                self.datalist.append(line.strip())
+                spk = line.strip().split('|')[2]
+                wav_path = line.strip().split('|')[1]
+                if spk not in self.spk2utt:
+                    self.spk2utt[spk] = [wav_path]
+                else:
+                    self.spk2utt[spk].append(wav_path)
+
+        random.seed(12345)
+        random.shuffle(self.datalist)
+
+        self.squeeze = cfg.dataset['squeeze']
+        self.sample_rate = cfg.dataset['sample_rate']
+        self.is_eval = is_eval
+
+    def __getitem__(self, index):
+        try:
+            # Fetch text and add start/stop tokens.
+            line = self.datalist[index]
+            # key, wav_path, spkid, language, raw_text, cleand_text
+            # key, wav_path, spkid, language, raw_text
+            strs = line.strip().split("|")
+
+            lang = strs[3]
+            if not self.use_spm:
+                cleand_text = strs[5]
+                # [language] + cleand_text
+                # cleand_text = f"[{strs[3]}] {cleand_text}"
+            else:
+                cleand_text = strs[4]
+                if cleand_text == 'None':
+                    pinyin_ = self.text_process.pinyin_match(strs[5])
+                    pinyins = tokenize_by_CJK_char(pinyin_).split()
+                    cleand_text = " ".join(pinyins)
+                else:
+                    cleand_text = self.text_process.clean_pattern.sub(lambda x: self.text_process.rep_map[x.group()], cleand_text)
+                    pattern = r"([!?…,.'-])([,.])"
+                    repl = r"\g<1>"
+                    cleand_text = re.sub(pattern, repl, cleand_text.replace('#4', ' .').replace('#1', ' ').replace('#2', ' ').replace('#3', ' ').replace('%', ' ').replace('/', ' ').replace('——', ','))
+
+                    pattern = r"([!?…,.'-])([?!])"
+                    repl = r"\g<2>"
+                    cleand_text = re.sub(pattern, repl, cleand_text.replace('#4', ' .').replace('#1', ' ').replace('#2', ' ').replace('#3', ' ').replace('%', ' ').replace('/', ' ').replace('——', ','))
+
+
+                    cleand_text = tokenize_by_CJK_char(cleand_text)
+                    if self.use_bpe and (strs[5] != 'None'):
+                        if lang == "ZH" and random.random() > self.char_ratio:
+                            chars = cleand_text.split()
+                            pinyin_ = self.text_process.pinyin_match(strs[5])
+                            pinyins = tokenize_by_CJK_char(pinyin_).split()
+                            if len(chars) == len(pinyins):
+                                n = len(chars)
+                                num_to_py = int(n * self.pinyin_ratio_sen)
+                                indices = random.sample(range(n), num_to_py)
+                                for idx in indices:
+                                    chars[idx] = pinyins[idx]
+                                cleand_text = " ".join(chars)
+
+            # print(f"cleand_text: {cleand_text}")
+            seqid = self.tokenizer.encode(cleand_text)
+            # print(f"seqid: {seqid}")
+            text = LongTensor(seqid)
+            # print(f"text.shape: {text} {len(text)}")
+
+            wav_path = strs[1]
+            try:
+                wav, _ = librosa.load(wav_path, sr=16000)
+            except:
+                return None
+
+            if wav is None:
+                print(f"Warning: {wav_path} loading error, skip!")
+                return None
+
+            # cond_wav_path = self.spk2prompt[strs[2]]
+            spk= strs[2]
+            spkutts = self.spk2utt[spk]
+            cond_wav_path = random.choice(spkutts)
+            try:
+                cond_wav, _ = librosa.load(cond_wav_path, sr=16000)
+            except:
+                return None
+            if cond_wav is None:
+                print(f"Warning: {cond_wav_path} loading error, skip!")
+                return None
+
+            cond_wave_clip = get_prompt_slice(cond_wav.reshape(1, -1), 15, 3, 16000, self.is_eval)
+            cond_wave_clip = cond_wave_clip.reshape(-1)
+        except:
+            print(f"Warning: {wav_path} processing error, skip!")
+            return None
+
+        if text.shape[0] > 300 or wav.shape[0] > 26 * 16000 or wav.shape[0] < 0.3 * 16000 or cond_wave_clip.shape[0] < 0.3 * 16000:
+            print(f"Warning: {wav_path} text len {text.shape[0]} exceed 300 or raw wav len {wav.shape[0]} cond wav len {cond_wave_clip.shape[0]}.")
+            return None
+
+        return text, wav, cond_wave_clip
+
+    def __len__(self):
+        return len(self.datalist)
+
+
+class GptTTSCollator:
+
+    def __init__(self, cfg):
+        self.cfg = cfg
+
+    def __call__(self, batch):
+        batch = [x for x in batch if x is not None]
+        if len(batch) == 0:
+            return None
+        text_lens = [len(x[0]) for x in batch]
+        max_text_len = max(text_lens)
+
+        texts = []
+        wavs = []
+        cond_wavs = []
+        for sample in batch:
+            text, wav, cond_wav = sample
+            text = F.pad(text, (0, max_text_len-len(text)), value=0)
+            texts.append(text)
+
+            wavs.append(wav)
+            cond_wavs.append(cond_wav)
+
+        padded_texts = torch.stack(texts)
+        return {
+            'padded_text': padded_texts,
+            'text_lengths': LongTensor(text_lens),
+            'wavs': wavs,
+            'cond_wavs': cond_wavs,
+        }

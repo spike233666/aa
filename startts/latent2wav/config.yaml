@@ -1,0 +1,43 @@
+num_gpus : 0
+seed : 1234
+learning_rate : 0.0002
+adam_b1 : 0.8
+adam_b2 : 0.99
+lr_decay : 0.999
+sampling_rate : 24000
+
+dist_config:
+  dist_backend: nccl
+  dist_url: tcp://localhost:54321
+  world_size : 1
+
+dataset:
+  training_files: filelists/train.list
+  validation_files: filelists/val.list
+  gpt_vocab: vocab.json
+  sample_rate: 24000
+  squeeze: false
+  mel:
+    sample_rate: 24000
+    n_fft: 1024
+    hop_length: 256
+    win_length: 1024
+    n_mels: 100
+    mel_fmin: 0
+    normalize: false
+
+dataloader:
+  batch_size : 128
+  shuffle: false
+  num_workers : 6
+  drop_last: false 
+  pin_memory: true
+
+model:
+  input_sample_rate : 24000
+  output_sample_rate : 24000
+  output_hop_length : 256
+  ar_mel_length_compression : 1024
+  decoder_input_dim : 1024
+  d_vector_dim : 192
+  cond_d_vector_in_each_upsampling_layer : true

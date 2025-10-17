@@ -1,0 +1,77 @@
+train:
+  train_steps: 100000
+  epochs: 100
+  log_interval: 10
+  save_interval: 10000
+  eval_interval: 5000
+  keep_ckpts: 15
+  accum_grad: 1
+  grad_clip: 1.0
+  precision: "fp32"
+  warmup_steps: 1000
+  lr: 5e-5
+  min_lr: 1e-5
+
+dataset:
+  training_files: /workspace/flow_matching/data/train.new.list
+  validation_files: /workspace/flow_matching/data/val.new.list
+  sample_rate: 24000
+  squeeze: false
+  mel:
+    sample_rate: 24000
+    n_fft: 1024
+    hop_length: 256
+    win_length: 1024
+    n_mels: 100
+    mel_fmin: 0
+    normalize: false
+
+vqvae:
+    channels: 100
+    num_tokens: 8192
+    hidden_dim: 512
+    num_resnet_blocks: 3
+    codebook_dim: 512
+    num_layers: 2
+    positional_dims: 1
+    kernel_size: 3
+    smooth_l1_loss: true
+    use_transposed_convs: false
+
+dvae_checkpoint: vqvae.pth
+
+dataloader:
+  batch_size : 32
+  shuffle: true
+  num_workers : 4
+  drop_last: false
+  pin_memory: true
+
+flow_matching:
+  in_channels: 220 
+  n_spks: 1
+  spk_emb_dim: 256
+  cfm_params:
+    sigma_min: 1e-06
+    solver: 'euler'
+    t_scheduler: 'cosine'
+    training_cfg_rate: 0.2 
+    inference_cfg_rate: 0.7 
+    reg_loss_type: 'l1'
+  estimator:
+    in_channels: 576 
+    out_channels: 100
+    channels: [256, 256]
+    dropout: 0.0 
+    attention_head_dim: 64
+    n_blocks: 4
+    num_mid_blocks: 8
+    num_heads: 8
+    act_fn: 'gelu'
+  mel_style:
+    n_mel_channels: 100
+    style_hidden: 128
+    style_vector_dim: 256
+    style_kernel_size: 5
+    style_head: 2
+    dropout: 0.25
