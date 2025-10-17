@@ -76,11 +76,8 @@ fi
 # tts推理，下载必要模型
 if [ ${start_stage} -le 9 ] && [ ${stop_stage} -ge 9 ]; then
 	rm -rf tts
-	git clone -b xtts-bigvgan --depth=1 https://oauth2:glpat-2HC7cTwdhrugJNqs4xg4@git.bilibili.co/speech/tts
 	cd tts
 	bash scripts/download_model.sh common
-	git clone --depth 1 -b ja https://oauth2:glpat-D-3fvgMPhM8wB3Bggc7R@git.bilibili.co/speech/tts-lexicon checkpoints/tts-lexicon
-	git clone --depth 1 https://oauth2:glpat-KuwftuJMhxZrtamse7Wp@git.bilibili.co/speech/textprocessing textprocessing
 	aws --profile ai-tts-data --endpoint-url=http://jssz-inner-boss.bilibili.co s3 cp s3://ai-tts-data/tts/model/startts/online/202502/ checkpoints/xttsv2/  --recursive
 	cd ..
 fi
